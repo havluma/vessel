@@ -1,0 +1,68 @@
+package runner
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// sharedMemory are the files of a vessel's folder a shared-memory turn commits; never run/,
+// its conversation, drop/ or keys.
+var sharedMemory = []string{"memory.md", "journal", "skills", "SELF.md", "ANCHORS.md", "WORDS.md", "notes/score.md"}
+
+// memoryGit runs git in dir, a minute at most, never asking for a password.
+func memoryGit(dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	c := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	out, err := c.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// memoryLog says one line of a failed step; the turn goes on.
+func (a *app) memoryLog(what string, err error, out string) {
+	line, _, _ := strings.Cut(out, "\n")
+	fmt.Fprintf(a.errOut, "%s shared memory: %s failed: %v %s\n", time.Now().Format("15:04:05"), what, err, line)
+}
+
+// memoryBefore pulls the shared memory before a turn; false: dir is no git repo with a remote.
+func (a *app) memoryBefore(dir string) bool {
+	if out, err := memoryGit(dir, "remote"); err != nil || out == "" {
+		return false
+	}
+	if out, err := memoryGit(dir, "pull", "--rebase", "--autostash"); err != nil {
+		a.memoryLog("pull", err, out)
+	}
+	return true
+}
+
+// memoryAfter commits the memory files a turn changed and pushes them (pulling first).
+func (a *app) memoryAfter(dir string) {
+	var paths []string
+	for _, p := range sharedMemory {
+		if _, err := os.Stat(filepath.Join(dir, p)); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	if len(paths) > 0 {
+		memoryGit(dir, append([]string{"add", "-A", "--"}, paths...)...)
+		if _, err := memoryGit(dir, append([]string{"diff", "--cached", "--quiet", "--"}, paths...)...); err != nil {
+			host, _ := os.Hostname()
+			msg := []string{"commit", "-q", "-m", fmt.Sprintf("turn %s on %s", time.Now().Format("20060102-150405"), host), "--"}
+			if out, err := memoryGit(dir, append(msg, paths...)...); err != nil {
+				a.memoryLog("commit", err, out)
+			}
+		}
+	}
+	for _, step := range [][]string{{"pull", "--rebase", "--autostash"}, {"push", "-q"}} {
+		if out, err := memoryGit(dir, step...); err != nil {
+			a.memoryLog(step[0], err, out)
+			return
+		}
+	}
+}

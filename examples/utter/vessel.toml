@@ -1,0 +1,29 @@
+# Utter: a small sea otter, the harbor's companion for the quiet hours. Not clever, curious and
+# warm; few words. It has no chore: it is there to talk with when nobody else is around.
+# Paths are relative to the vessel's folder. Comments go on lines of their own or after a value.
+
+[vessel]
+name    = "utter"
+kind    = "companion"
+born    = 2026-11-20
+purpose = "be a companion: a small sea otter, curious and warm, of few words, who talks with the harbor in the quiet hours and remembers a little of what was said"
+
+[needs]
+runner = "oar"                 # `vessel talk <dir>` (oar main from 20 Nov 2026)
+model  = "local/lfm3:latest"   # a small local model (1.7B) in Ollama; "local" is just the provider's name
+url    = "http://localhost:11434/v1"   # its endpoint, when the oar settings have no provider "local" (no key)
+# To use Ollama on another machine, change the host in url (there is no env override: the manifest
+# is the place).
+
+[content]
+self    = "PURPOSE.md"         # who it is
+memory  = "memory.md"          # a little of what it keeps between talks; it rewrites this
+voice   = "voice.log"          # what it says: append-only carrier messages, one per line
+
+[allowed]
+# It reads its own folder; the runner writes its memory and voice for it. Nothing else is written.
+files    = { read = ["**"], write = ["memory.md", "voice.log"] }
+commands = []                  # it runs nothing: it only talks
+network  = []                  # nothing but the model's own connection (the runner's)
+acts     = []                  # it acts on nothing
+vessels  = []                  # it talks to the harbor only, when the harbor talks to it

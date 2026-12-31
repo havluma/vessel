@@ -1,0 +1,35 @@
+# Fardluma: a journey vessel. A public page where anyone names their vessel and sails a short,
+# unknown journey that the model writes as it goes. Paths are relative to the vessel's folder.
+
+[vessel]
+name    = "fardluma"
+kind    = "journey"
+born    = 2026-11-21
+purpose = "let anyone who comes by name their vessel and sail a short, unknown journey, one quiet page at a time"
+
+[needs]
+runner = "oar"                 # its own program (cmd/fardluma): the oar inside, the pages registered
+model  = "anthropic:haiku"     # the family alias: the newest Haiku the oar knows (FARDLUMA_MODEL overrides)
+
+[content]
+self    = "PURPOSE.md"         # its purpose and tone: the trunk every journey branches from
+
+[allowed]
+# It remembers nothing: journeys live in memory, the last pages only, and are gone after 30 idle
+# minutes. Nothing a visitor writes is stored or logged.
+files    = { read = ["PURPOSE.md"], write = [] }
+commands = []
+network  = []                  # nothing but the model's own connection
+acts     = []                  # it acts on nothing
+vessels  = []
+
+[open.journey]
+# The one way in: the pages (kind "pages", registered by its own program), public, owning / and
+# everything below it. GET /healthz belongs to the host; nothing else is open.
+kind   = "pages"
+public = true
+path   = "/"
+# The line at the foot of every page (none: no footer).
+footer       = "github.com/havluma"
+footer_url   = "https://github.com/havluma"
+footer_after = "🌊 🐋 💃 🦦"

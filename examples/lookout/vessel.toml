@@ -1,0 +1,39 @@
+# Lookout: a vessel that lives in the cloud (an Azure Container App), awake while the laptops
+# sleep. It watches a production system (its Log Analytics workspace and URLs), keeps a short
+# log, and answers when spoken to. Paths are relative to the vessel's folder.
+
+[vessel]
+name    = "lookout"
+kind    = "keeper"
+born    = 2026-11-20
+purpose = "stay awake while the owner's machines sleep: watch the production systems (server errors, exceptions, failed dependencies, restarts, URLs down) read-only, file one clear issue per problem in the affected repository, keep a short log of it, and answer plainly when the harbor asks what happened"
+
+[needs]
+runner = "oar"                 # the oar, as a library inside the lookout binary (its own program, package open)
+model  = "anthropic:sonnet"    # the family alias; the oar's key comes from the container's environment
+
+[content]
+self    = "PURPOSE.md"         # who it is and how it answers
+memory  = "memory.md"          # what it keeps between talks (it rewrites this)
+voice   = "voice.log"          # what it says unasked: append-only carrier messages
+watch   = "watch.log"          # what the watcher saw: written by the listener (main.go), read by the vessel
+
+[allowed]
+# It reads its own folder (watch.log among it); the runner writes its memory and voice for it.
+files    = { read = ["**"], write = ["memory.md", "voice.log"] }
+commands = []                  # it runs nothing: it reads the log and talks
+network  = []                  # nothing but the model's own connection; the watcher (the listener's process) reads the workspace and files issues
+acts     = []                  # it acts on nothing
+vessels  = []                  # it answers the harbor when the harbor speaks (POST /say)
+
+[open.say]
+# The way in (the lookout's own program serves it): a message in, the reply out, at /say,
+# for whoever holds the bearer token in LOOKOUT_TOKEN. /healthz belongs to the host; /outbox is below.
+kind  = "say"
+token = "LOOKOUT_TOKEN"        # the variable's name, never its value
+
+[open.outbox]
+# How it speaks first: what its say tool said, as numbered notes (outbox.jsonl, the last 200),
+# at GET /outbox?after=<id>, for the holder of the same token as /say.
+kind  = "outbox"
+token = "LOOKOUT_TOKEN"

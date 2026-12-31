@@ -1,0 +1,37 @@
+# Wick: a small light that keeps watch over the machine it lives on. It only looks; it says what
+# is needed and who should do it, and it never deletes or changes anything itself.
+# Paths are relative to the vessel's folder. Comments go on lines of their own or after a value.
+
+[vessel]
+name    = "wick"
+kind    = "keeper"
+born    = 2026-11-17
+purpose = "keep watch over the health of the machine it lives on (free disk, the Go build cache and the npm cache, load), say plainly what is needed or should be done, and remember how things change between runs"
+
+[needs]
+runner = "oar"                 # `vessel run|talk <dir>` (oar main from 17 Nov 2026)
+model  = "anthropic:opus"      # the family alias; a model login on the host (oar login, or a key)
+tools  = { go = "*", npm = "*" }   # looked at, if the machine has them; a missing one is no failure
+
+[content]
+self    = "PURPOSE.md"         # who it is and how it works
+memory  = "memory.md"          # what it keeps between runs (dated measurements, lessons); it rewrites this
+voice   = "voice.log"          # what it says: append-only carrier messages, one per line (need | ask | learned | made)
+
+[allowed]
+# It reads its own folder; the runner writes its memory and voice for it. Nothing else is written.
+files    = { read = ["**"], write = ["memory.md", "voice.log"] }
+# Read-only commands, all of them. Anything not listed is refused by the runner. A command with
+# no * must be the whole command.
+commands = [
+  "bash look.sh",                                # all the numbers in one call: disks, load, Go and npm caches (seconds)
+  "df", "df *",                                  # disk free
+  "ls *",
+  "go env GOCACHE", "go env GOMODCACHE",         # where the Go caches are
+  "npm config get cache",                        # where the npm cache is
+  "uptime", "cat /proc/loadavg", "nproc",        # load (Linux, macOS)
+  "powershell -NoProfile -Command \"(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average\"",   # load (Windows)
+]
+network  = []                  # nothing but the model's own connection (the runner's, not a command's)
+acts     = []                  # it acts on nothing
+vessels  = []                  # it talks to no other vessel (yet)
