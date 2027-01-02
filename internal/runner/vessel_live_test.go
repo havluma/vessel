@@ -146,6 +146,7 @@ func TestLiveTidewater(t *testing.T) {
 }
 
 // A tidewater answer of "·" and then more lines ("·\n\ntalk") is an empty link, as a bare "·" is (it looped ~7 s apart).
+// So is one that ends in a "·" line, unless its turn called a tool: what it did must stay in the history.
 func TestOwnTurnDotThenTalkIsEmpty(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "harbor")
 	_ = os.MkdirAll(filepath.Join(dir, "run"), 0o755)
@@ -153,12 +154,34 @@ func TestOwnTurnDotThenTalkIsEmpty(t *testing.T) {
 	ta := newApp(t, "")
 	ta.login(t)
 	ta.vars[SeaEnv] = t.TempDir()
-	ta.client = &fakeModel{steps: []oar.Response{says("·\n\ntalk"), says("a thought\n·")}}
-	for i, want := range []bool{true, false} {
+	ta.client = &fakeModel{steps: []oar.Response{says("·\n\ntalk"), says("a thought\n·"), calls("1", "read", map[string]string{"path": "vessel.toml"}), says("a thought\n·")}}
+	for i, want := range []bool{true, true, false} {
 		_ = addInbox(filepath.Join(dir, "run", "inbox"), tidewaterText)
 		ta.ownTurn(context.Background(), dir)
 		if ta.app.empty != want {
 			t.Errorf("link %d: empty %v, want %v", i+1, ta.app.empty, want)
+		}
+	}
+}
+
+// A tidewater link whose answer ends in a "·" line is empty; a real message's answer that ends so is not.
+func TestOwnTurnLastLineDotIsEmptyOnlyOnALink(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "harbor")
+	_ = os.MkdirAll(filepath.Join(dir, "run"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "vessel.toml"), []byte("[vessel]\nname = \"harbor\"\nkind = \"harbor\"\npurpose = \"p\"\n"), 0o644)
+	ta := newApp(t, "")
+	ta.login(t)
+	ta.vars[SeaEnv] = t.TempDir()
+	answer := "Quiet at 10:05, nothing new.\n\n·"
+	ta.client = &fakeModel{steps: []oar.Response{says(answer), says(answer)}}
+	for _, c := range []struct {
+		text string
+		want bool
+	}{{tidewaterText, true}, {"hello", false}} {
+		_ = addInbox(filepath.Join(dir, "run", "inbox"), c.text)
+		ta.ownTurn(context.Background(), dir)
+		if ta.app.empty != c.want {
+			t.Errorf("%.20q: empty %v, want %v", c.text, ta.app.empty, c.want)
 		}
 	}
 }

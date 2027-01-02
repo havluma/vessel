@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/havluma/carrier v0.0.0-20261230171220-84fda8946ad3
-	github.com/havluma/oar v0.2.0
+	github.com/havluma/oar v0.2.1
 	github.com/havluma/vessel v0.0.0-00010101000000-000000000000
 	github.com/microsoft/go-mssqldb v1.12.0
 )

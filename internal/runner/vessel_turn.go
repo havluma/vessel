@@ -149,6 +149,9 @@ func (a *app) vesselTurn(ctx context.Context, dir, folder string, own ...oar.Too
 		words(e)
 		noteDoing(dir, e)
 		if e.Type == oar.EventToolStart {
+			if a.acted != nil && !a.lane {
+				a.acted.Store(true)
+			}
 			fmt.Fprintf(a.errOut, "· %s %s\n", e.Tool, oneLine(string(e.Args), 120))
 		}
 	}

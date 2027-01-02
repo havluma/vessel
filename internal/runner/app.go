@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/havluma/oar"
@@ -119,6 +120,8 @@ type app struct {
 	ready func(addr string)
 	// empty: the last ownTurn said nothing ("·", "quiet" or no text) and no word of its own.
 	empty bool
+	// acted: the running ownTurn's turn called a tool (a person-lane turn's calls are not its own).
+	acted *atomic.Bool
 	// cause: "by: ..." of the inbox the running ownTurn took ("" none), in its turn's About.
 	cause string
 	// thread: "re: N" the running ownTurn descends from (its inbox, or run/thread a chore staged; "" none).

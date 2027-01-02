@@ -75,6 +75,7 @@ func (a *app) ownTurn(ctx context.Context, dir string) bool {
 	if m.Kind != DeckhandKind && exists(filepath.Join(run, "parent")) { // a child sees its end-of-turn rule (cf. stallNudge)
 		prompt += "\n\nEnd this turn with a wake set, an end, or a last line starting ⌛ waiting on <who>."
 	}
+	a.acted = new(atomic.Bool)
 	final, err := turn(ctx, dir, tideModel(run, text, m), prompt)
 	closeLane()
 	ok := err == nil && strings.TrimSpace(final) != ""
@@ -87,7 +88,9 @@ func (a *app) ownTurn(ctx context.Context, dir string) bool {
 	quiet := err == nil && slices.Contains([]string{"", "quiet"}, strings.ToLower(strings.Trim(final, " .\r\n")))
 	said, _, _ := msg.ReadVoice(m.VoiceFile(dir), off)
 	line1, _, _ := strings.Cut(strings.TrimSpace(final), "\n") // "·" then more lines is empty too ("·\n\ntalk" looped the tide ~7 s apart)
-	a.empty = err == nil && (quiet || strings.HasPrefix(strings.TrimSpace(line1), "·")) && !slices.ContainsFunc(said, func(v msg.Voice) bool { return v.Kind != msg.Words })
+	whole := strings.TrimSpace(final)
+	lastDot := strings.HasPrefix(text, tidewaterText) && !a.acted.Load() && strings.TrimSpace(whole[strings.LastIndex(whole, "\n")+1:]) == "·" // an idle beat without a tool call may end "·" after a remark
+	a.empty = err == nil && (quiet || lastDot || strings.HasPrefix(strings.TrimSpace(line1), "·")) && !slices.ContainsFunc(said, func(v msg.Voice) bool { return v.Kind != msg.Words })
 	if a.empty && strings.HasPrefix(text, tidewaterText) { // an empty link leaves the history (the log keeps it)
 		tr, done := traceFile(dir)
 		t0 := time.Now()
