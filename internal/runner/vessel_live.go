@@ -145,7 +145,9 @@ func (a *app) live(ctx context.Context, args []string) error {
 			}
 		}
 		due := a.fireWaits(dir, time.Now()) // what waits and is over: a message in its inbox
-		a.chainCheck(dir, false)            // an open step of notes/chain.md with nothing running wakes it (30-min guard inside)
+		if oldest(filepath.Join(run, "inbox")) == "" { // a waiting message goes first: the check may pull (seconds), and it runs again at the turn's end
+			a.chainCheck(dir, false) // an open step of notes/score.md with nothing running wakes it (30-min guard inside)
+		}
 		if first := oldest(filepath.Join(run, "inbox")); first != "" {
 			// no watch during the turn: on Windows it would hold the folder, which the turn
 			// moves when the vessel ends
