@@ -383,13 +383,13 @@ func TestSiblingRefusalKeepsLastID(t *testing.T) {
 	}
 }
 
-// The beat comes again and again, also after one that failed, and one that hangs holds up neither the
+// A beat that failed comes again after beatRetry, not a minute later, and one that hangs holds up neither the
 // follow nor its end.
 func TestBeatRepeats(t *testing.T) {
 	laptop, vant := twoHarbors(t)
-	old := beatEvery
-	beatEvery = 20 * time.Millisecond
-	t.Cleanup(func() { beatEvery = old })
+	old := beatRetry
+	beatRetry = 20 * time.Millisecond
+	t.Cleanup(func() { beatRetry = old })
 	beats, hangs := make(chan string, 9), make(chan struct{})
 	n := 0
 	remoteWrite = func(ctx context.Context, host, path string, b []byte) error {

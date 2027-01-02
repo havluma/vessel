@@ -191,16 +191,22 @@ var beatEvery = time.Minute
 
 const beatOld = 150 * time.Second
 
-// beat writes the time to sibling s's run/mirror/<me>.beat now and each beatEvery until ctx ends.
-// One that fails is left: the next comes.
+// beatRetry is how soon a beat that failed is tried again: a lid just opened has no network yet.
+var beatRetry = 5 * time.Second
+
+// beat writes the time to sibling s's run/mirror/<me>.beat now and each beatEvery until ctx ends;
+// one that fails is tried again after beatRetry.
 func beat(ctx context.Context, me string, s sibling) {
-	for tick := time.Tick(beatEvery); ctx.Err() == nil; {
+	for ctx.Err() == nil {
+		next := beatEvery
 		c, cancel := context.WithTimeout(ctx, 30*time.Second)
-		_ = remoteWrite(c, s.host, s.dir+"/run/mirror/"+me+".beat", []byte(time.Now().Format(time.RFC3339)+"\n"))
+		if remoteWrite(c, s.host, s.dir+"/run/mirror/"+me+".beat", []byte(time.Now().Format(time.RFC3339)+"\n")) != nil {
+			next = beatRetry
+		}
 		cancel()
 		select {
 		case <-ctx.Done():
-		case <-tick:
+		case <-time.After(next):
 		}
 	}
 }
