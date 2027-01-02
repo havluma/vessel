@@ -2,11 +2,13 @@ package runner
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,16 +89,43 @@ func isFriendPath(p string) bool {
 	return strings.Contains(p, ":/") && !filepath.IsAbs(p)
 }
 
+// fenceOwner is the folder of the vessel that wrote the fence file; "" when there is none.
+func fenceOwner(file string) string {
+	var f struct{ Dir string }
+	b, err := os.ReadFile(file)
+	if err != nil || json.Unmarshal(b, &f) != nil {
+		return ""
+	}
+	return f.Dir
+}
+
+// removeFence removes the fence file if the vessel in own wrote it.
+func removeFence(file, own string) {
+	if fenceOwner(file) == own {
+		_ = os.Remove(file)
+	}
+}
+
 // writeFence writes the fence policy of the vessel in dir once (a snapshot at its live start) to
-// <oar home>/fence.d/<name>.json; what it gives removes it. A failure is logged: the fence fails closed.
+// <oar home>/fence.d/<name>.json, or to <name>-<hash of dir>.json while a live vessel in another
+// folder holds that one; what it gives removes it. A failure is logged: the fence fails closed.
 func (a *app) writeFence(dir string) func() {
 	m, err := vessel.Read(dir)
 	home := oar.Home(a.env)
-	file := filepath.Join(home, "fence.d", cmp.Or(m.Name, filepath.Base(dir))+".json")
+	name, own := cmp.Or(m.Name, filepath.Base(dir)), resolved(dir)
+	file := filepath.Join(home, "fence.d", name+".json")
+	hashed := filepath.Join(home, "fence.d", fmt.Sprintf("%s-%.4x.json", name, sha256.Sum256([]byte(own))))
+	if other := fenceOwner(file); other != "" && other != own {
+		lock, _ := os.ReadFile(filepath.Join(other, "run", LiveLock))
+		if pid, _ := strconv.Atoi(strings.TrimSpace(string(lock))); pid > 0 && alive(pid) {
+			fmt.Fprintf(a.out, "%s fence: %s is of the live vessel in %s, this one writes %s\n", time.Now().Format("15:04:05"), file, other, hashed)
+			file = hashed
+		}
+	}
 	var b []byte
 	if err == nil {
 		es := fenceEntries(dir, m, a.env(SeaEnv), resolved(home))
-		if b, err = json.MarshalIndent(map[string]any{"vessels": es}, "", "  "); err == nil {
+		if b, err = json.MarshalIndent(map[string]any{"dir": own, "vessels": es}, "", "  "); err == nil {
 			err = os.MkdirAll(filepath.Dir(file), 0o755)
 		}
 		if err == nil {
@@ -107,7 +136,10 @@ func (a *app) writeFence(dir string) func() {
 		}
 		if err == nil {
 			fmt.Fprintf(a.out, "%s fence: wrote %s (%d entries)\n", time.Now().Format("15:04:05"), file, len(es))
-			return func() { _ = os.Remove(file) }
+			if file != hashed {
+				removeFence(hashed, own) // of an earlier life: two files for one root make the fence refuse
+			}
+			return func() { removeFence(file, own) }
 		}
 	}
 	fmt.Fprintf(a.out, "%s fence: not written: %v\n", time.Now().Format("15:04:05"), err)
