@@ -32,7 +32,7 @@ purpose = "merge three pull requests in order and wait for CI"
 
 ## `[needs]`: what it must have to run
 - `runner`: the loop that reads the vessel, with a version range: `"oar >= 0.3"`.
-- `model`: the model it thinks with: a model id (`"claude-opus-5-5"`), an alias (`"opus"`, `"sonnet"`,
+- `model`: the model it thinks with: a model id (`"claude-opus-5-6"`), an alias (`"opus"`, `"sonnet"`,
   `"haiku"`: the newest of the family, the oar's `ModelAliases`) or `"provider/model"`; none or
   `"default"`: the oar's default (`"sonnet"`). A turn takes its model from here only; a spawned child
   without one gets `model = "sonnet"` written.
