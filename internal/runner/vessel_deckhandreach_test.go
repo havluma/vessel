@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,6 +103,62 @@ func TestDeckhandSaysSiblingHarbor(t *testing.T) {
 	ta.vars[HopEnv] = "1"
 	if _, err := ta.say(dh, "harbor-vant·laptop", "tell", "again"); err == nil {
 		t.Error("a hop-2 say to a sibling harbor was delivered")
+	}
+}
+
+// A deckhand's say to a sibling its parent harbor lists goes over the link into that sibling's inbox, from
+// the harbor (the answer comes back to it) with the deckhand named before the text; a broken link is an
+// error and no voice line; a hop-2 say is refused and nothing is sent.
+func TestDeckhandSaysListedSibling(t *testing.T) {
+	laptop, vant := twoHarbors(t)
+	sea, dh := reachSea(t)
+	_ = os.WriteFile(filepath.Join(dh, "run", "parent"), []byte("harbor\n"), 0o644)
+	ta := newApp(t, "")
+	ta.vars[SeaEnv], ta.vars[HarborEnv] = sea, laptop
+	var sent [][]string
+	var broken error
+	link := remote // twoHarbors puts the real one back
+	remote = func(ctx context.Context, host string, args []string, in io.Reader, out io.Writer) error {
+		sent = append(sent, append([]string{host}, args...))
+		if broken != nil {
+			return broken
+		}
+		return link(ctx, host, args, in, out)
+	}
+	for _, to := range []string{"harbor·vant", "harbor-vant"} {
+		sent = nil
+		out, err := ta.say(dh, to, "ask", "hello from "+to)
+		if err != nil || !strings.Contains(out, "delivered to harbor·vant") {
+			t.Errorf("say to %s: %q %v", to, out, err)
+		}
+		want := []string{"vant@vant", "append", filepath.ToSlash(vant), "ask", "--from", "harbor·laptop", "--file", "-"}
+		if len(sent) != 1 || !slices.Equal(sent[0], want) {
+			t.Errorf("say to %s: over the link %q, want once %q", to, sent, want)
+		}
+		if in := takeInbox(filepath.Join(vant, "run", "inbox")); !strings.Contains(in, "[ask from harbor-laptop]\n[dh] hello from "+to) {
+			t.Errorf("say to %s: the sibling's inbox: %q", to, in)
+		}
+		if v := readFile(t, filepath.Join(laptop, "voice.log")); strings.Count(v, "[ask from dh → harbor-vant] hello from "+to) != 1 {
+			t.Errorf("say to %s: the parent harbor's voice: %q", to, v)
+		}
+	}
+
+	broken = errors.New("link down")
+	out, err := ta.say(dh, "harbor·vant", "ask", "lost words")
+	if !errors.Is(err, broken) || strings.Contains(out, "delivered") {
+		t.Errorf("a say over a broken link: %q %v", out, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(laptop, "voice.log")); strings.Contains(string(b), "lost words") {
+		t.Errorf("a say that did not arrive is in the harbor's voice: %q", b)
+	}
+
+	broken, sent = nil, nil
+	ta.vars[HopEnv] = "1"
+	if out, err := ta.say(dh, "harbor·vant", "ask", "hop two"); err == nil || !strings.Contains(err.Error(), "refused") || out != "" {
+		t.Errorf("a hop-2 say: %q %v", out, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(laptop, "voice.log")); len(sent) != 0 || strings.Contains(string(b), "hop two") {
+		t.Errorf("a hop-2 say went out: link %q, voice %q", sent, b)
 	}
 }
 
