@@ -63,6 +63,8 @@ func (a *app) ownTurn(ctx context.Context, dir string) bool {
 	staged, _ := os.ReadFile(filepath.Join(run, "thread"))
 	a.thread = cmp.Or(threadOf(text), strings.TrimSpace(string(staged)))
 	defer func() { a.cause, a.thread = "", "" }()
+	a.byPerson = personFirst(m.PersonName(), text)
+	defer func() { a.byPerson = false }()
 	turn, closeLane := a.fullTurn, func() {}
 	if m.Kind == HarborKind {
 		turn, closeLane = a.harborTurn, a.openLane(ctx, dir, m) // the person's words that come meanwhile get a turn of their own

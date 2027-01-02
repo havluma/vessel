@@ -85,6 +85,13 @@ func personIDs(name, prompt string) []string {
 	return ids
 }
 
+// personFirst is whether text begins with the person's (name's) own words, from the console or by a
+// channel: a message of anyone else that only quotes such a line does not.
+func personFirst(name, text string) bool {
+	loc := personIDRe(name).FindStringIndex(text)
+	return loc != nil && loc[0] == 0
+}
+
 // personWait is how long the other home leaves the person's words to the sibling that holds the voice.
 const personWait = 5 * time.Minute
 

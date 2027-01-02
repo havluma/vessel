@@ -48,7 +48,7 @@ func roundContext(ctx context.Context, limit time.Duration) (context.Context, co
 }
 
 // traceFile opens <vessel dir>/run/trace.jsonl, which lives on across turns, and returns what appends
-// to it (a tool, done, compact, forget, queued or the person's wait, waitEv, with Took>0; Err capped at 300 bytes) and its close.
+// to it (a tool, done, compact, forget, queued, pull, mcp or the person's wait, waitEv, with Took>0; Err capped at 300 bytes) and its close.
 // Write errors are ignored.
 func traceFile(dir string) (func(oar.Trace), func()) {
 	_ = os.MkdirAll(filepath.Join(dir, "run"), 0o755)
@@ -58,7 +58,7 @@ func traceFile(dir string) (func(oar.Trace), func()) {
 	}
 	var mu sync.Mutex
 	name := personOf(dir)
-	evs := []string{"tool", "done", "compact", "forget", "queued", waitEv(name, false), waitEv(name, true)}
+	evs := []string{"tool", "done", "compact", "forget", "queued", "pull", "mcp", waitEv(name, false), waitEv(name, true)}
 	return func(tr oar.Trace) {
 		if !slices.Contains(evs, tr.Ev) || tr.Took <= 0 {
 			return
@@ -86,7 +86,7 @@ func (a *app) vesselTurn(ctx context.Context, dir, folder string, own ...oar.Too
 	if err != nil {
 		return err
 	}
-	if m.SharedMemory && a.memoryBefore(dir) {
+	if m.SharedMemory && a.memoryTurn(dir) {
 		defer a.memoryAfter(dir)
 	}
 	ctx, cancel := roundContext(ctx, t.Limit)

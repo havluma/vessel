@@ -135,6 +135,8 @@ type app struct {
 	thread string
 	// lane: a person-lane turn (vessel_lane.go): its own history and turn folder, its thread its re.
 	lane bool
+	// byPerson: the running ownTurn began with the person's own words (their message came first).
+	byPerson bool
 }
 
 func (a *app) run(ctx context.Context, cmd string, args []string) error {

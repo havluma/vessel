@@ -63,7 +63,7 @@ func laneHead(name string) string { return "[" + personSlug(name) + " lane] " }
 // and waits for a lane turn still running (none outlives the main turn).
 func (a *app) openLane(ctx context.Context, dir string, m vessel.Manifest) func() {
 	inbox, la := filepath.Join(dir, "run", "inbox"), *a // a copy: cause, thread, empty stay the main turn's
-	idRe, slug := personIDRe(m.PersonName()), personSlug(m.PersonName())
+	slug := personSlug(m.PersonName())
 	var mu sync.Mutex
 	var closed bool
 	var busy atomic.Bool
@@ -71,7 +71,7 @@ func (a *app) openLane(ctx context.Context, dir string, m vessel.Manifest) func(
 	lanes.Store(inbox, func(name, text string) bool {
 		mu.Lock()
 		defer mu.Unlock()
-		if loc := idRe.FindStringIndex(text); closed || loc == nil || loc[0] != 0 || !busy.CompareAndSwap(false, true) {
+		if closed || !personFirst(m.PersonName(), text) || !busy.CompareAndSwap(false, true) {
 			return false // not the person's words alone, or a lane turn runs: the main turn takes it
 		}
 		src, f := filepath.Join(inbox, name), filepath.Join(dir, "run", slug, name) // out of the inbox: takeInbox and the main watcher never see it
@@ -118,7 +118,7 @@ func (a app) laneTurn(ctx context.Context, dir string, m vessel.Manifest, f stri
 	}
 	defer personAt.Delete(personKey(dir, true))
 	text := strings.TrimSpace(string(b))
-	a.lane, a.thread, a.cause = true, reIDs(personIDs(name, text)), ""
+	a.lane, a.byPerson, a.thread, a.cause = true, true, reIDs(personIDs(name, text)), ""
 	_, off, _ := msg.ReadVoice(m.VoiceFile(dir), 0)
 	final, err := a.harborOar(ctx, dir, m, a.laneNow(dir, m)+text, false) // text stays bare for ids and digest
 	answer := final
