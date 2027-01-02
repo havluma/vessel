@@ -144,7 +144,7 @@ func (a *app) live(ctx context.Context, args []string) error {
 				fmt.Fprintf(a.out, "%s hear failed: %v\n", time.Now().Format("15:04:05"), err)
 			}
 		}
-		due := a.fireWaits(dir, time.Now()) // what waits and is over: a message in its inbox
+		due := a.fireWaits(dir, time.Now())            // what waits and is over: a message in its inbox
 		if oldest(filepath.Join(run, "inbox")) == "" { // a waiting message goes first: the check may pull (seconds), and it runs again at the turn's end
 			a.chainCheck(dir, false) // an open step of notes/score.md with nothing running wakes it (30-min guard inside)
 		}

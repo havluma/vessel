@@ -763,7 +763,7 @@ func (a *app) chainCheck(dir string, wasWake bool) {
 	if !exists(p) {
 		return
 	}
-	if time.Since(chainPulled) > chainPull {
+	if time.Since(chainPulled) > chainPull && oldest(filepath.Join(dir, "run", "inbox")) == "" { // at a turn's end memoryAfter has just pulled: a waiting message need not wait for another
 		chainPulled = time.Now()
 		a.memoryBefore(dir)
 	}
