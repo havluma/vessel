@@ -115,6 +115,42 @@ func lastPerson(path string, until time.Time) (at time.Time) {
 	return at
 }
 
+// waitedOut: the person's latest line in the voice at path came by a channel, and words of his by one have
+// waited personWait with no answer since in the mirror of the sibling that holds the voice.
+func waitedOut(path, mirror string, now time.Time) bool {
+	ls, _, _ := msg.ReadVoice(path, 0)
+	var latest bool
+	var waited time.Time
+	for _, l := range ls {
+		if isPerson(l.From) {
+			if _, latest = viaOf(l); latest && now.Sub(l.Time) >= personWait {
+				waited = l.Time
+			}
+		}
+	}
+	return latest && !waited.IsZero() && answeredAt(mirror, waited).IsZero()
+}
+
+// viaAsked is the time of the person's latest line in my voice when it came by a channel and is one of those
+// a turn answers (re: "re: <id>, ..."), else zero: news of my own is no answer to it.
+func viaAsked(dir string, m vessel.Manifest, re string) (at time.Time) {
+	ls, _, _ := msg.ReadVoice(m.VoiceFile(dir), 0)
+	for _, l := range ls {
+		if isPerson(l.From) {
+			at = time.Time{}
+			if _, ok := viaOf(l); ok {
+				at = l.Time
+			}
+		}
+	}
+	for _, id := range strings.Split(strings.TrimPrefix(re, "re: "), ", ") {
+		if !at.IsZero() && arrival(dir, m, id, time.Time{}).Equal(at) {
+			return at
+		}
+	}
+	return time.Time{}
+}
+
 // arrival is when the person's words with id came: the time of their line in my voice (now when not found).
 func arrival(dir string, m vessel.Manifest, id string, now time.Time) time.Time {
 	var off int64

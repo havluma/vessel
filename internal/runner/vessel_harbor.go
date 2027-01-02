@@ -173,7 +173,7 @@ func toPerson(dir string, m vessel.Manifest, text string, lane ...string) error 
 	}
 	err := msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: msg.Tell, From: m.Name, To: personRole, About: re, Text: strings.TrimSpace(text)})
 	vessel.Poke(dir)
-	if len(siblings(m)) > 0 { // his phone reads it in the other home: at once, beside the turn (whose end pushes again, and says what failed)
+	if len(siblings(m)) > 0 { // a channel of the other home reads it there: at once, beside the turn (whose end pushes again, and says what failed)
 		go pushMirror(dir, m, io.Discard, true)
 	}
 	return err
@@ -259,17 +259,34 @@ func voiceBy(dir string) string {
 	return ""
 }
 
-// answer says text to the person when this home holds the voice, else to the sibling that holds it.
+// answer says text to the person when this home holds the voice, or when the sibling that holds it left
+// his words by a channel unanswered (waitedOut), else to that sibling. What a sibling has answered already
+// is not answered again.
 func (a *app) answer(dir string, m vessel.Manifest, text string) (string, error) {
 	name := m.PersonName()
 	ref := personRef(name)
 	personWaited(dir, name, a.lane)
-	if by := voiceBy(dir); by != "" {
-		if since := lastPerson(m.VoiceFile(dir), time.Now()); !since.IsZero() {
-			if at := answeredAt(mirrorOf(dir, by), since); !at.IsZero() {
-				return fmt.Sprintf("NOT sent: %s already answered %s at %s (after his line at %s); if you add something new, say it as a tell to %s",
-					by, ref, at.Format("15:04:05"), since.Format("15:04:05"), by), nil
+	by := voiceBy(dir)
+	already := func(sib string, since time.Time) string {
+		if at := answeredAt(mirrorOf(dir, sib), since); !since.IsZero() && !at.IsZero() {
+			return fmt.Sprintf("NOT sent: %s already answered %s at %s (after his line at %s); if you add something new, say it as a tell to %s",
+				sib, ref, at.Format("15:04:05"), since.Format("15:04:05"), sib)
+		}
+		return ""
+	}
+	if by == "" { // also where voiceBy knows nothing (Windows)
+		re, _ := personRe.Load().(string)
+		if a.lane {
+			re = a.thread
+		}
+		for _, s := range siblings(m) {
+			if out := already(s.name, viaAsked(dir, m, re)); out != "" {
+				return out, nil
 			}
+		}
+	} else if !waitedOut(m.VoiceFile(dir), mirrorOf(dir, by), time.Now()) {
+		if out := already(by, lastPerson(m.VoiceFile(dir), time.Now())); out != "" {
+			return out, nil
 		}
 		out, err := a.say(dir, by, "tell", forPerson(name)+text)
 		return "NOT said to " + ref + ": " + by + " holds the voice, so this went to it as a tell (\"" + forPerson(name) + "...\"): " + out, err

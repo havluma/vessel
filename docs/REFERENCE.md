@@ -17,7 +17,6 @@ commands, flags and the environment variables the code reads. `internal/runner` 
 - `Manifest.WorkDir` — `func (m Manifest) WorkDir(dir string) string` — the folder it works in: `[vessel] work`, else dir.
 - `Listen` — `type Listen struct{ Model, Prompt, About string; Skip, Voices []string }` — `[listen]`: the ears' model, instruction, skipped kinds and heard vessels.
 - `Every` — `type Every struct{ Name, Run string; Every time.Duration }` — one `[every]` entry: a command on its own clock (1m at least).
-- `Window` — `type Window struct{ Addr, Login string }` — `[window]`: the loopback address of the person's chat page and the one Tailscale login it lets in.
 - `DeckhandGit` — `type DeckhandGit struct{ Name, Email, URLPrefix string }` — the git identity deckhands commit with, in clones whose remote starts with URLPrefix.
 - `DefaultModel` — `const DefaultModel = oar.DefaultFamily` — the model of a vessel that names none.
 - `DefaultSteps` — `const DefaultSteps = 40` — model calls of a turn at most when `[needs] steps` says nothing.
@@ -150,8 +149,12 @@ Flags: `run`/`talk`: `--model m`, `-v`, `--timeout d` (run), `--turn folder` (ru
 (talk). `listen --since t`. `serve`: `--model m`, `--cert f`, `--key f`, `--addr a`. `pack`:
 `--registry r`, `--repo r`, `--tag t`, `--out d`, `--runner d`. `say --as kind`. `spawn --parent p`.
 `wake`: `--in d`, `--at hh:mm`, `--when-cmd c`, `--for child`, `--then text`, `--line id`, `--cancel id`,
-`--list`. `append`: `--file f|-`, `--from name`. `follow`: `--after id`, `--last n`, `--by name`.
-`append` puts the captain's words into a vessel's inbox and voice.
+`--list`. `append`: `--file f|-`, `--from name`, `--via channel`, `--key id`. `follow`: `--after id`,
+`--last n`, `--by name`, `--talk`. `append` puts the captain's words into a vessel's inbox and voice.
+
+A channel (the console, a page on a phone: [channels/phone](../channels/phone/README.md)) is a program
+of its own that uses only these two: `append --via <channel> --key <id>` (the same key is taken once) and
+`follow --talk` (the conversation with the captain as JSON lines). See FORMAT.md, "Channels".
 
 `serve`: a `say` open answers `502` with the unsure `I could not answer just now.` when the model
 call failed (most often no `ANTHROPIC_API_KEY` or oar login in serve's environment); the cause is
