@@ -86,7 +86,7 @@ func serve(ctx context.Context, dir, addr, login, bin string, log io.Writer) err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	srv := &http.Server{Handler: peerOnly(newPage(ctx, dir, login, bin, log)), ConnContext: withPeer, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: peerOnly(newPage(ctx, dir, login, bin, log), log), ConnContext: withPeer, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	fmt.Fprintf(log, "phone: open at http://%s\n", ln.Addr())

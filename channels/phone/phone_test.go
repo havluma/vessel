@@ -519,8 +519,9 @@ func TestSocketUID(t *testing.T) {
 
 // Only peerUID's connection gets in, and none that is closed (Linux); any other is 403, whatever it says.
 func TestPeer(t *testing.T) {
-	p := peerOnly(newPage(t.Context(), vesselDir(t), "ada@example", vesselBin, io.Discard))
-	if w := pageAsk(p, "GET", "/", "", nil); w.Code != 403 || w.Body.Len() != 0 {
+	var log lockedBuf
+	p := peerOnly(newPage(t.Context(), vesselDir(t), "ada@example", vesselBin, io.Discard), &log)
+	if w := pageAsk(p, "GET", "/", "", nil); w.Code != 403 || w.Body.Len() != 0 || w.Header().Get("Connection") != "close" {
 		t.Errorf("a connection not let in: %d %q", w.Code, w.Body)
 	}
 	if runtime.GOOS != "linux" {
@@ -541,6 +542,9 @@ func TestPeer(t *testing.T) {
 		}
 		s.Close()
 	}
+	if want := fmt.Sprintf("its peer is uid %d, not %d", own, own+1); !strings.Contains(log.String(), want) {
+		t.Errorf("the log does not say %q:\n%s", want, log.String())
+	}
 	peerUID = 0 // what a closed socket is listed as
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -557,7 +561,7 @@ func TestPeer(t *testing.T) {
 	}
 	defer here.Close()
 	c.Close()
-	if peerIn(here) {
+	if peerRefused(here) == "" {
 		t.Error("a closed connection is let in")
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -22,15 +24,27 @@ var peerUID = 0
 
 type peerKey struct{}
 
-// withPeer notes, as a connection comes (http.Server ConnContext), whether its peer may come in.
+// withPeer notes, as a connection comes (http.Server ConnContext), why its peer may not come in
+// ("": it may).
 func withPeer(ctx context.Context, c net.Conn) context.Context {
-	return context.WithValue(ctx, peerKey{}, runtime.GOOS != "linux" || peerIn(c))
+	why := ""
+	if runtime.GOOS == "linux" {
+		why = peerRefused(c)
+	}
+	return context.WithValue(ctx, peerKey{}, why)
 }
 
-// peerOnly answers 403 to a connection withPeer did not let in.
-func peerOnly(h http.Handler) http.Handler {
+// peerOnly answers 403 to a connection withPeer did not let in, says why in log and closes it, so that a
+// wrong look does not stay with a connection that is kept.
+func peerOnly(h http.Handler, log io.Writer) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if in, _ := r.Context().Value(peerKey{}).(bool); !in {
+		why, looked := r.Context().Value(peerKey{}).(string)
+		if !looked {
+			why = "its peer was not looked up"
+		}
+		if why != "" {
+			fmt.Fprintln(log, "phone: refused a connection:", why)
+			w.Header().Set("Connection", "close")
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -38,14 +52,14 @@ func peerOnly(h http.Handler) http.Handler {
 	})
 }
 
-// peerIn: the socket at the other end of c is peerUID's. A socket its process has closed is listed as
-// root's, so only an established one with an inode counts, and a second look shows that it was not being
-// closed during the first.
-func peerIn(c net.Conn) bool {
+// peerRefused is why the socket at the other end of c may not come in ("": it is peerUID's). A socket its
+// process has closed is listed as root's, so only an established one with an inode counts, and a second
+// look shows that it was not being closed during the first.
+func peerRefused(c net.Conn) string {
 	peer, err := netip.ParseAddrPort(c.RemoteAddr().String())
 	here, herr := netip.ParseAddrPort(c.LocalAddr().String())
 	if err != nil || herr != nil {
-		return false
+		return "its address is not read"
 	}
 	look := func() (int, bool) {
 		v4, _ := os.ReadFile("/proc/net/tcp")
@@ -54,7 +68,13 @@ func peerIn(c net.Conn) bool {
 	}
 	uid, ok := look()
 	_, still := look()
-	return ok && still && uid == peerUID
+	if !ok || !still {
+		return "its peer's socket is not found"
+	}
+	if uid != peerUID {
+		return fmt.Sprintf("its peer is uid %d, not %d", uid, peerUID)
+	}
+	return ""
 }
 
 // socketUID is the user of the established socket from local to remote in table (/proc/net/tcp,
