@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/havluma/carrier/msg"
@@ -68,7 +69,14 @@ var remote = func(ctx context.Context, host string, args []string, in io.Reader,
 	}
 	c := exec.CommandContext(ctx, "ssh", tty, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30", host, line)
 	c.Stdin, c.Stdout = in, out
-	return c.Run()
+	if in != nil {
+		return c.Run()
+	}
+	if err := c.Start(); err != nil {
+		return err
+	}
+	_ = endWithMe(c.Process.Pid) // without it the follow may outlive this process; its beat does not
+	return c.Wait()
 }
 
 // sayRemote puts text in sibling s's inbox (from this harbor) and a line in the own voice.
@@ -177,13 +185,47 @@ func latePerson(dir string, t time.Time) string {
 	return ""
 }
 
+// beatEvery is how often a home that follows a sibling's voice beats there; a beat older than
+// beatOld (two missed) says it sleeps or is gone.
+var beatEvery = time.Minute
+
+const beatOld = 150 * time.Second
+
+// beatRetry is how soon a beat that failed is tried again: a lid just opened has no network yet.
+var beatRetry = 5 * time.Second
+
+// beat writes the time to sibling s's run/mirror/<me>.beat now and each beatEvery until ctx ends;
+// one that fails is tried again after beatRetry.
+func beat(ctx context.Context, me string, s sibling) {
+	for ctx.Err() == nil {
+		next := beatEvery
+		c, cancel := context.WithTimeout(ctx, 30*time.Second)
+		if remoteWrite(c, s.host, s.dir+"/run/mirror/"+me+".beat", []byte(time.Now().Format(time.RFC3339)+"\n")) != nil {
+			next = beatRetry
+		}
+		cancel()
+		select {
+		case <-ctx.Done():
+		case <-time.After(next):
+		}
+	}
+}
+
+// beating: sibling sib's last beat here is young, by this machine's clock (the file's time, not
+// what it says). One that never beat (an older vessel) counts as beating.
+func beating(dir, sib string) bool {
+	st, err := os.Stat(strings.TrimSuffix(mirrorOf(dir, sib), ".log") + ".beat")
+	return err != nil || time.Since(st.ModTime()) < beatOld
+}
+
 // followSibling follows s's voice from the last id seen (run/sibling-<name>.at) and puts each
 // line said to me in dir's inbox as a message from s, until the follow ends. Every line goes as
 // it is into run/mirror/<s.name>.log (its only writer): context, read by siblingWords, never
-// into my voice and never a message, so it starts no turn.
+// into my voice and never a message, so it starts no turn. Beside the follow it beats (beat).
 func followSibling(ctx context.Context, dir, me string, s sibling) error {
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	var beats sync.WaitGroup
+	defer func() { cancel(); beats.Wait() }()
 	mirror := filepath.Join(dir, "run", "mirror", s.name+".log")
 	_ = os.MkdirAll(filepath.Dir(mirror), 0o755)
 	f, err := os.OpenFile(mirror, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -196,6 +238,7 @@ func followSibling(ctx context.Context, dir, me string, s sibling) error {
 	after := cmp.Or(strings.TrimSpace(string(b)), "-1")
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
+	beats.Go(func() { beat(ctx, me, s) })
 	go func() {
 		err := remote(ctx, s.host, []string{"follow", s.dir, "--after", after, "--by", me}, nil, pw)
 		pw.CloseWithError(err)
