@@ -42,7 +42,7 @@ var liveTideCap = 15 * time.Minute
 // liveRestLinks and liveRestTokens: a tidewater vessel rests (compacts) before its next link after this many links since its last rest, or when its last call carried (cache read + input) more tokens.
 var liveRestLinks, liveRestTokens = 25, 40000
 
-// liveRestRetry is how long a failed rest is left alone: each try holds the loop for about a minute (59 failed tries on 2 Jan 2027).
+// liveRestRetry is how long a failed rest is left alone: each try holds the loop for about a minute.
 var liveRestRetry = 30 * time.Minute
 
 // tideFile is the tidewater link in run/inbox: it sorts after real messages; one at a time.
@@ -221,6 +221,9 @@ func (a *app) live(ctx context.Context, args []string) error {
 				_, err := a.harborOar(rctx, dir, m, "", true)
 				yielded := rctx.Err() != nil
 				yield()
+				if ctx.Err() != nil { // live itself was stopped, not the rest
+					return ctx.Err()
+				}
 				switch {
 				case err != nil && yielded: // a message came: its turn first, the rest when it is idle again
 					fmt.Fprintf(a.out, "%s tidewater rest gave way to a message\n", time.Now().Format("15:04:05"))
