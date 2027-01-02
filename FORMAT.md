@@ -203,6 +203,24 @@ git_email      = "bot@example.com"
 git_url_prefix = "https://github.com/example-org/"
 ```
 
+## Channels
+A channel is a program beside the vessel that carries its person's words in and its words to the person
+out: the console, or a page on a phone ([channels/phone](channels/phone/README.md)). It is no part of
+the vessel and has nothing in `vessel.toml`. It knows two commands, and no file of the folder:
+
+- In: `vessel append --via <channel> --key <id> <dir> words <text|--file ->`. The words go to the inbox and
+  the voice, whose line names the channel: `[tell from captain → harbor · via phone]`. The same key is
+  taken once and answered the same.
+- Out: `vessel follow <dir> --talk [--after <place>] [--last n]`. One JSON object a line, `{"place", "me",
+  "time", "text", "via"}`: the person's lines and the tells to the person, no other voice line, from this
+  home's voice and its siblings' mirrors by time, the same words in two homes once. `time` is in Unix
+  milliseconds, `via` the channel (`""`: the console), `place` where to go on from. `{}` comes once all is
+  out, then every 10 s: a reader that hears nothing for 30 s has lost its follow.
+
+A sibling that follows this home takes words by any channel (`via ...`) as said to it too; those older than
+5 minutes by then start no turn there, as this home answers them. Words by a channel that the sibling
+with the voice leaves for 5 minutes are answered here; what one home answered the other does not answer again.
+
 ## Voice
 The `voice` file is how a vessel speaks to whoever listens (a person, the harbor, another
 vessel). It is only ever appended to, and it is made of **carrier messages**

@@ -72,14 +72,21 @@ const Usage = `  run [--model m] [--timeout d] [-v] <dir>
                                  its report line to its parent when it ends
   rest <dir>                     a harbor (kind harbor) rests at its next turn: its
                                  conversation compacted, anchors and keep marks kept
-  append <dir> <kind> <text|--file ->
+  append [--via <channel>] [--key <id>] <dir> <kind> <text|--file ->
                                  the captain's words to the vessel: its run/inbox ("(id <id>)",
-                                 "<person>: <text>") and its voice; prints the id (kind words: tell)
+                                 "<person>: <text>") and its voice; prints the id (kind words: tell);
+                                 --via: the channel they came by; --key: its own id of them,
+                                 taken once
   follow <dir> [--after <id>] [--last n]
                                  its voice as "<id> <line>" from after id (or the last n
                                  messages), then each new line; a harbor's answer says re: <id>
+  follow <dir> --talk [--after <place>] [--last n]
+                                 for a channel: only the conversation with the captain, from this
+                                 home and its siblings' mirrors, as JSON lines {"place", "me",
+                                 "time", "text", "via"}; {} every 10 s: it lives
   mirror <dir> <name>            standard input becomes run/mirror/<name>.log: another home's
-                                 whole voice (it pushes it at each turn end), for context
+                                 whole voice (it pushes it at each turn end and after
+                                 an answer to the person), for context
   job <vessel>/run/jobs/<id>     runs a turn's long bash call; when it went away from the
                                  turn, its result comes to run/inbox as news
   hear <dir>                     its ears, one pass: the lines its siblings said since its

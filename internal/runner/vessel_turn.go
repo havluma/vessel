@@ -162,7 +162,7 @@ func (a *app) vesselTurn(ctx context.Context, dir, folder string, own ...oar.Too
 	start := time.Now()
 	final, err := sess.Turn(ctx, t.Prompt, add, on)
 	words(oar.Event{Type: oar.EventMessageEnd}) // what is left, when it broke off
-	pushMirror(dir, m, a.errOut)
+	pushMirror(dir, m, a.errOut, false)
 	r := vessel.TurnResult{Final: final}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		err = fmt.Errorf("the turn passed its time limit of %s after %s and was stopped", t.Limit, time.Since(start).Round(time.Second))

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,18 +92,35 @@ func sayRemote(dir string, m vessel.Manifest, s sibling, k msg.Kind, text, re st
 	return "delivered to " + s.name + " (a sibling harbor; don't send again): it answers in a turn of its own", msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: k, From: m.Name, To: s.name, About: re, Text: text})
 }
 
+// mirrorMu is held by the pushMirror that runs, mirrorNext by the one that waits for it.
+var mirrorMu, mirrorNext sync.Mutex
+
 // pushMirror copies my whole voice to each sibling as its run/mirror/<my name>.log (vessel
 // mirror: whole, so a copy missed while it slept heals at the next turn end; its only writer).
 // A sibling not reached is said once on errOut and left: no retry. My sea goes along as its
 // run/mirror/sea-<my name>.json: {"written": <now>, "sea": <maren list --json>}, read "as of".
-func pushMirror(dir string, m vessel.Manifest, errOut io.Writer) {
+// With voiceOnly (right after an answer to the person) the sea stays for the turn's end, and when
+// another push already waits this one is left: that one reads the voice when it starts.
+func pushMirror(dir string, m vessel.Manifest, errOut io.Writer, voiceOnly bool) {
+	if !voiceOnly {
+		mirrorNext.Lock()
+	} else if !mirrorNext.TryLock() {
+		return
+	}
+	mirrorMu.Lock() // one at a time, each with the voice as it is then: an older copy never lands last
+	mirrorNext.Unlock()
+	defer mirrorMu.Unlock()
 	b, err := os.ReadFile(m.VoiceFile(dir))
 	if err != nil || len(siblings(m)) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	list, listErr := marenList(ctx)
+	var list []byte
+	var listErr error
+	if !voiceOnly {
+		list, listErr = marenList(ctx)
+	}
 	if listErr != nil {
 		fmt.Fprintf(errOut, "sea not mirrored: maren list: %v\n", listErr)
 	}
@@ -110,7 +128,7 @@ func pushMirror(dir string, m vessel.Manifest, errOut io.Writer) {
 	for _, s := range siblings(m) {
 		if err := remote(ctx, s.host, []string{"mirror", s.dir, myName(m)}, bytes.NewReader(b), io.Discard); err != nil {
 			fmt.Fprintf(errOut, "voice not mirrored to %s (%s): %v\n", s.name, s.host, err)
-		} else if listErr == nil {
+		} else if !voiceOnly && listErr == nil {
 			if err := remoteWrite(ctx, s.host, s.dir+"/run/mirror/sea-"+myName(m)+".json", sea); err != nil {
 				fmt.Fprintf(errOut, "sea not mirrored to %s (%s): %v\n", s.name, s.host, err)
 			}
@@ -185,6 +203,31 @@ func latePerson(dir string, t time.Time) string {
 	return ""
 }
 
+// hearVia puts the person's line v, said by a channel of a sibling's home (viaOf), in my own
+// voice and inbox as his words, at the time he said it; one my voice has already is not put again.
+// (His console writes to each home itself: its lines are not taken from a sibling.) One older than
+// personWait (I slept) starts no turn: the sibling answers those itself, so it is a quiet line here.
+func hearVia(dir string, v msg.Voice) error {
+	m, err := vessel.Read(dir)
+	if err != nil {
+		return err
+	}
+	ls, _, err := msg.ReadVoice(m.VoiceFile(dir), 0)
+	if err != nil || slices.ContainsFunc(ls, func(l msg.Voice) bool {
+		return l.Time.Equal(v.Time) && isPerson(l.From) && l.About == v.About && l.Text == v.Text
+	}) {
+		return err
+	}
+	if at := v.Time.Local(); time.Since(at) > personWait {
+		if err := msg.AppendVoice(m.VoiceFile(dir), at, msg.Message{Kind: v.Kind, From: personRole, To: m.Name, About: v.About, Text: v.Text}); err != nil {
+			return err
+		}
+		return addInbox(filepath.Join(dir, "run", "quiet"), fmt.Sprintf("%s said %s at %s (the home he wrote to answers it): %s", personRef(m.PersonName()), v.About, at.Format("Mon 15:04"), v.Text))
+	}
+	_, err = appendWordsAt(v.Time.Local(), v.About, dir, string(v.Kind), v.Text, "")
+	return err
+}
+
 // beatEvery is how often a home that follows a sibling's voice beats there; a beat older than
 // beatOld (two missed) says it sleeps or is gone.
 var beatEvery = time.Minute
@@ -252,7 +295,11 @@ func followSibling(ctx context.Context, dir, me string, s sibling) error {
 		if _, err := strconv.ParseInt(id, 10, 64); err != nil || !ok {
 			continue // not a voice line (an older sibling's usage text on the pty): the last id stays
 		}
-		if sameName(v.To, me) {
+		if _, ok := viaOf(v); ok {
+			if err := hearVia(dir, v); err != nil {
+				return err
+			}
+		} else if sameName(v.To, me) {
 			text := relayText(v.From, s.name, v.Text)
 			if strings.HasPrefix(v.Text, forPerson(personOf(dir))) {
 				text = latePerson(dir, v.Time) + text

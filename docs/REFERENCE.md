@@ -149,8 +149,12 @@ Flags: `run`/`talk`: `--model m`, `-v`, `--timeout d` (run), `--turn folder` (ru
 (talk). `listen --since t`. `serve`: `--model m`, `--cert f`, `--key f`, `--addr a`. `pack`:
 `--registry r`, `--repo r`, `--tag t`, `--out d`, `--runner d`. `say --as kind`. `spawn --parent p`.
 `wake`: `--in d`, `--at hh:mm`, `--when-cmd c`, `--for child`, `--then text`, `--line id`, `--cancel id`,
-`--list`. `append`: `--file f|-`, `--from name`. `follow`: `--after id`, `--last n`, `--by name`.
-`append` puts the captain's words into a vessel's inbox and voice.
+`--list`. `append`: `--file f|-`, `--from name`, `--via channel`, `--key id`. `follow`: `--after id`,
+`--last n`, `--by name`, `--talk`. `append` puts the captain's words into a vessel's inbox and voice.
+
+A channel (the console, a page on a phone: [channels/phone](../channels/phone/README.md)) is a program
+of its own that uses only these two: `append --via <channel> --key <id>` (the same key is taken once) and
+`follow --talk` (the conversation with the captain as JSON lines). See FORMAT.md, "Channels".
 
 `serve`: a `say` open answers `502` with the unsure `I could not answer just now.` when the model
 call failed (most often no `ANTHROPIC_API_KEY` or oar login in serve's environment); the cause is

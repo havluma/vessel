@@ -23,6 +23,7 @@ Background: [CONCEPT.md](CONCEPT.md). The manifest format: [FORMAT.md](FORMAT.md
 | `pack/` | package `pack`: a linux/amd64 OCI image without docker, pushed or written as a layout |
 | `cmd/vessel/` | `main` of the `vessel` command: dispatches to `internal/runner` |
 | `internal/runner/` | the command itself: `app.go` (`Usage`, `Run`, the switch), one `vessel_<topic>.go` per command or topic, platform files `*_unix.go` / `*_windows.go` / `killjob_other.go` |
+| `channels/` | channels to a vessel, programs of their own that use only `vessel append` and `vessel follow --talk`: `phone/` (a chat page) |
 | `examples/` | example vessels: `fardluma/` (own program and open kind `pages`), `lookout/` (own Go module), `wick/`, `utter/` |
 | `.github/workflows/ci.yml` | CI |
 
