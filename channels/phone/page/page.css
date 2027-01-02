@@ -12,7 +12,7 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 8px; }
-#lines, #waiting { max-width: 44rem; margin: 0 auto; }
+#lines, #waiting, #thinking { max-width: 44rem; margin: 0 auto; }
 .said { margin: 0 0 22px; overflow-wrap: anywhere; }
 .me { width: fit-content; max-width: 86%; margin-left: auto; padding: 8px 14px; border-radius: 18px; background: var(--mine); }
 #waiting .said { opacity: .55; }
@@ -22,6 +22,10 @@ body {
 .said li { margin: 4px 0; }
 .said .when { font-size: 13px; line-height: 1.3; color: var(--dim); margin-top: 3px; }
 .me .when { text-align: right; }
+#thinking { font-size: 15px; color: var(--dim); }
+#thinking.on::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 9px; border-radius: 50%; background: var(--accent); animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .2; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { #thinking.on::after { animation: none; } }
 code { font: .88em/1.45 ui-monospace, monospace; background: color-mix(in srgb, var(--text) 9%, transparent); border-radius: 5px; padding: 1px 5px; }
 pre { overflow-x: auto; background: color-mix(in srgb, var(--text) 9%, transparent); border-radius: 10px; padding: 10px 12px; }
 pre code { background: none; padding: 0; }

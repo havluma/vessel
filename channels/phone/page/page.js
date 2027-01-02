@@ -106,6 +106,22 @@ function drop(m) {
   return true;
 }
 
+// think shows that an answer is awaited: the last line of the conversation is the person's own. The page
+// can't see the vessel work, so after thinkMost it stops moving and says only that no answer came yet.
+const thinking = $("thinking"), thinkMost = 10 * 60000;
+function think() {
+  const end = lines.lastChild, mine = end !== null && end.classList.contains("me");
+  const on = mine && Date.now() - Number(end.dataset.time) < thinkMost;
+  const text = on ? "thinking…" : mine ? "no answer yet" : "";
+  const moves = on && stream.readyState === EventSource.OPEN;
+  if (thinking.textContent === text && thinking.classList.contains("on") === moves) return;
+  keepDown(() => {
+    thinking.textContent = text;
+    thinking.hidden = !text;
+    thinking.classList.toggle("on", moves);
+  });
+}
+
 // show puts a line of the conversation at its time; the person's own takes the place of what was sent.
 function show(d) {
   const el = said(d.me, d.text, when(d.time) + (d.me ? " ✓" : ""));
@@ -125,6 +141,7 @@ function show(d) {
     if (before) before.after(el);
     else lines.prepend(el);
   });
+  think();
 }
 
 let stream = null, last = "", heard = 0;
@@ -136,19 +153,20 @@ function listen() {
   heard = Date.now();
   stream = new EventSource("events" + (last ? "?after=" + encodeURIComponent(last) : ""));
   const hear = () => { heard = Date.now(); };
-  stream.onopen = () => { hear(); state.textContent = ""; };
+  stream.onopen = () => { hear(); state.textContent = ""; think(); };
   stream.addEventListener("beat", hear);
   stream.onmessage = (e) => {
     hear();
     last = e.lastEventId;
     show(JSON.parse(e.data));
   };
-  stream.onerror = () => { state.textContent = "not connected, trying again…"; };
+  stream.onerror = () => { state.textContent = "not connected, trying again…"; think(); };
 }
 
 setInterval(() => {
   const closed = stream.readyState === EventSource.CLOSED;
   if (!document.hidden && (Date.now() - heard > 45000 || closed && Date.now() - heard > 3000)) listen();
+  think();
 }, 3000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) listen(); });
 
