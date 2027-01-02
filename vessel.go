@@ -70,6 +70,8 @@ type Manifest struct {
 	// DeckhandGit is [deckhand] git_name, git_email and git_url_prefix: the git identity a
 	// harbor's deckhands commit with (none: git's own config applies).
 	DeckhandGit DeckhandGit
+	// Window is [window]: the private chat page a live vessel opens for its person (none: no page).
+	Window Window
 	// Every is [every]: commands a live vessel runs on their own clock, with no turn (by name).
 	Every []Every
 	// MCP is [[mcp]]: MCP servers its turns get (name, url, allow, headers = { "<header>" = "<NAME of an env var>" }:
@@ -93,6 +95,10 @@ func (m Manifest) PersonName() string {
 type DeckhandGit struct {
 	Name, Email, URLPrefix string
 }
+
+// Window is [window]: Addr, the loopback address the page listens on ("127.0.0.1:8377"), and
+// Login, the one Tailscale login it lets in.
+type Window struct{ Addr, Login string }
 
 // Every is one [every] entry: `name = { run = "<cmd>", every = "30m" }` (every: 1m at least).
 type Every struct {
@@ -177,6 +183,7 @@ func Read(dir string) (Manifest, error) {
 		Tidewater: one("vessel.tidewater") == "true", TidewaterModel: one("vessel.tidewater_model"), TidewaterWatch: vals["tidewater.watch"],
 		Siblings: vals["collective.siblings"], As: one("collective.as"),
 		DeckhandGit: DeckhandGit{Name: one("deckhand.git_name"), Email: one("deckhand.git_email"), URLPrefix: one("deckhand.git_url_prefix")},
+		Window:      Window{Addr: one("window.addr"), Login: one("window.login")},
 	}
 	m.Limit, _ = strconv.Atoi(one("needs.limit"))
 	m.MaxTokens, _ = strconv.Atoi(one("needs.max_tokens"))

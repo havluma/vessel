@@ -1,0 +1,40 @@
+:root {
+  --back: #f6f5f2; --text: #1d2023; --dim: #696e73; --mine: #d9e8e4; --line: #d5d3cd; --field: #fff; --accent: #1f6f64; --on: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --back: #15181b; --text: #e7e6e3; --dim: #979da3; --mine: #24403c; --line: #33383d; --field: #1f2327; --accent: #6cc3b4; --on: #10201d; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; height: 100dvh; background: var(--back); color: var(--text);
+  font: 18px/1.5 system-ui, sans-serif; overscroll-behavior: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 8px; }
+#lines, #waiting { max-width: 44rem; margin: 0 auto; }
+.said { margin: 0 0 22px; overflow-wrap: anywhere; }
+.me { width: fit-content; max-width: 86%; margin-left: auto; padding: 8px 14px; border-radius: 18px; background: var(--mine); }
+#waiting .said { opacity: .55; }
+.said > * { margin: 0 0 10px; }
+.said > :last-child { margin-bottom: 0; }
+.said ul, .said ol { padding-left: 1.4em; }
+.said li { margin: 4px 0; }
+.said .when { font-size: 13px; line-height: 1.3; color: var(--dim); margin-top: 3px; }
+.me .when { text-align: right; }
+code { font: .88em/1.45 ui-monospace, monospace; background: color-mix(in srgb, var(--text) 9%, transparent); border-radius: 5px; padding: 1px 5px; }
+pre { overflow-x: auto; background: color-mix(in srgb, var(--text) 9%, transparent); border-radius: 10px; padding: 10px 12px; }
+pre code { background: none; padding: 0; }
+a { color: var(--accent); }
+#state { margin: 0; padding: 2px 16px; text-align: center; font-size: 14px; color: var(--dim); }
+#state:empty { display: none; }
+#form { display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 46rem; margin: 0 auto; padding: 8px 12px 12px; }
+#box {
+  flex: 1; min-width: 0; max-height: 38dvh; field-sizing: content; resize: none; padding: 10px 16px; font: inherit; color: inherit;
+  background: var(--field); border: 1px solid var(--line); border-radius: 24px;
+}
+#box:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#box::placeholder { color: var(--dim); opacity: 1; }
+#send { flex: none; width: 49px; height: 49px; border: 0; border-radius: 50%; background: var(--accent); }
+#send:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#send svg { display: block; width: 24px; margin: auto; fill: none; stroke: var(--on); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

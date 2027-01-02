@@ -17,6 +17,7 @@ commands, flags and the environment variables the code reads. `internal/runner` 
 - `Manifest.WorkDir` — `func (m Manifest) WorkDir(dir string) string` — the folder it works in: `[vessel] work`, else dir.
 - `Listen` — `type Listen struct{ Model, Prompt, About string; Skip, Voices []string }` — `[listen]`: the ears' model, instruction, skipped kinds and heard vessels.
 - `Every` — `type Every struct{ Name, Run string; Every time.Duration }` — one `[every]` entry: a command on its own clock (1m at least).
+- `Window` — `type Window struct{ Addr, Login string }` — `[window]`: the loopback address of the person's chat page and the one Tailscale login it lets in.
 - `DeckhandGit` — `type DeckhandGit struct{ Name, Email, URLPrefix string }` — the git identity deckhands commit with, in clones whose remote starts with URLPrefix.
 - `DefaultModel` — `const DefaultModel = oar.DefaultFamily` — the model of a vessel that names none.
 - `DefaultSteps` — `const DefaultSteps = 40` — model calls of a turn at most when `[needs] steps` says nothing.

@@ -203,6 +203,26 @@ git_email      = "bot@example.com"
 git_url_prefix = "https://github.com/example-org/"
 ```
 
+## `[window]`: a chat page for its person
+A small private page, made for a phone, that `vessel live` opens while it lives: the conversation
+with the person and a box to write in. No table: no page. `addr` must be a loopback IP address with
+a port; `login` is the one Tailscale login let in. With another address or no login the page stays
+shut and the live log says why; a port that is taken is tried again each minute. Read at start.
+
+```toml
+[window]
+addr  = "127.0.0.1:8377"
+login = "ada@example"
+```
+It is reached through `tailscale serve --bg 8377` on the same machine, which ends https, proxies to
+`addr` and names who asks in the header `Tailscale-User-Login`. Never put another proxy before it
+that lets a client set that header; a program on the machine itself can set it too.
+
+The page shows the person's lines and the tells to the person, no other voice line, from its own voice
+and its siblings' mirrors. What the person writes there has `phone` as the about of its voice line
+(`[tell from captain → harbor · phone]`); a sibling that follows this home takes those words as said to
+it too. Words older than 5 minutes by then start no turn there: this home answers them.
+
 ## Voice
 The `voice` file is how a vessel speaks to whoever listens (a person, the harbor, another
 vessel). It is only ever appended to, and it is made of **carrier messages**

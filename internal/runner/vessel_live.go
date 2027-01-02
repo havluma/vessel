@@ -107,6 +107,8 @@ func (a *app) live(ctx context.Context, args []string) error {
 	unfence := a.writeFence(dir)
 	defer func() { unfence() }()
 	fmt.Fprintf(a.out, "%s live %s (pid %d)\n", time.Now().Format("15:04:05"), dir, os.Getpid())
+	closePage := a.openPage(ctx, dir) // its person's chat page ([window])
+	defer closePage()
 	turn := fs.Args()[1:]
 	var ebb time.Time // when the last tidewater link failed: the next comes a minute look later, on the full model
 	var nap time.Time // idle backoff: no tidewater link before it; gap doubles after each empty link, any other turn resets it
@@ -120,7 +122,8 @@ func (a *app) live(ctx context.Context, args []string) error {
 			return nil
 		}
 		if v := newBinary(exe, born); v != "" && !jobbed { // idle here: no turn runs
-			release() // vessel up starts it only when its lock is dead
+			closePage() // the new one opens it
+			release()   // vessel up starts it only when its lock is dead
 			release = func() {}
 			unfence = func() {} // the new one's file now
 			pid, err := a.upDirFrom(exe, dir)

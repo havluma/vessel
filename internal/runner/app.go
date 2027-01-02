@@ -79,7 +79,8 @@ const Usage = `  run [--model m] [--timeout d] [-v] <dir>
                                  its voice as "<id> <line>" from after id (or the last n
                                  messages), then each new line; a harbor's answer says re: <id>
   mirror <dir> <name>            standard input becomes run/mirror/<name>.log: another home's
-                                 whole voice (it pushes it at each turn end), for context
+                                 whole voice (it pushes it at each turn end and after
+                                 an answer to the person), for context
   job <vessel>/run/jobs/<id>     runs a turn's long bash call; when it went away from the
                                  turn, its result comes to run/inbox as news
   hear <dir>                     its ears, one pass: the lines its siblings said since its

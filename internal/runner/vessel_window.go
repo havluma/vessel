@@ -66,6 +66,11 @@ func (a *app) appendCmd(args []string) error {
 // in its voice ([<kind> from captain → <name>]; kind words is a tell); the id is where that line starts.
 // With sib (a sibling harbor's name) the inbox has its message as a say puts it.
 func appendWords(dir, kind, text, sib string) (int64, error) {
+	return appendWordsAt(time.Now(), "", dir, kind, text, sib)
+}
+
+// appendWordsAt is appendWords of words said at at; about says on the voice line where they came from.
+func appendWordsAt(at time.Time, about, dir, kind, text, sib string) (int64, error) {
 	text = strings.TrimSpace(text)
 	k := msg.Kind(kind)
 	if kind == "words" {
@@ -85,11 +90,11 @@ func appendWords(dir, kind, text, sib string) (int64, error) {
 	if st != nil {
 		from = st.Size()
 	}
-	line := msg.FormatVoice(time.Now(), msg.Message{Kind: k, From: cmp.Or(sib, personRole), To: m.Name, Text: text})
-	if err := msg.AppendVoice(voice, time.Now(), msg.Message{Kind: k, From: cmp.Or(sib, personRole), To: m.Name, Text: text}); err != nil {
+	said := msg.Message{Kind: k, From: cmp.Or(sib, personRole), To: m.Name, About: about, Text: text}
+	if err := msg.AppendVoice(voice, at, said); err != nil {
 		return 0, err
 	}
-	id := lineAt(voice, from, line)
+	id := lineAt(voice, from, msg.FormatVoice(at, said))
 	if sib != "" {
 		return id, deliver(dir, sib, k, text)
 	}

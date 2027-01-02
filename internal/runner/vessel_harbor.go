@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -172,6 +173,9 @@ func toPerson(dir string, m vessel.Manifest, text string, lane ...string) error 
 	}
 	err := msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: msg.Tell, From: m.Name, To: personRole, About: re, Text: strings.TrimSpace(text)})
 	vessel.Poke(dir)
+	if len(siblings(m)) > 0 { // his phone reads it in the other home: at once, beside the turn (whose end pushes again, and says what failed)
+		go pushMirror(dir, m, io.Discard, true)
+	}
 	return err
 }
 
