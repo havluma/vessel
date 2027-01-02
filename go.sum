@@ -1,7 +1,7 @@
 github.com/havluma/carrier v0.0.0-20261230171220-84fda8946ad3 h1:vXqX4SrLTI4fPz8ofTuImw9z4lQJLhqHJJZXgtUvt8U=
 github.com/havluma/carrier v0.0.0-20261230171220-84fda8946ad3/go.mod h1:TJEudVLfty29dW17+8sft8NdmJTopkKWqu4dOK0HNz4=
-github.com/havluma/oar v0.2.2 h1:Re646XFuuI2LhU70MkOCKWsdRasgFQ1/upmxY4pJA0w=
-github.com/havluma/oar v0.2.2/go.mod h1:vbDJC7+TZ+O2rxg3CFlojXDILrwI5DbU/Muzy2iRql0=
+github.com/havluma/oar v0.2.3 h1:rh6sJHq59yY6wB+ErABrEqCCTIcWvtA9yJJu728bYao=
+github.com/havluma/oar v0.2.3/go.mod h1:vbDJC7+TZ+O2rxg3CFlojXDILrwI5DbU/Muzy2iRql0=
 golang.org/x/sys v0.50.0 h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=
 golang.org/x/sys v0.50.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
 golang.org/x/term v0.48.0 h1:G6UU1eiSB8nl3DzeUGt7Mg+2SctI8tPS6Z5/mBt6cOk=

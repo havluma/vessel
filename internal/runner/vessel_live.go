@@ -42,6 +42,9 @@ var liveTideCap = 15 * time.Minute
 // liveRestLinks and liveRestTokens: a tidewater vessel rests (compacts) before its next link after this many links since its last rest, or when its last call carried (cache read + input) more tokens.
 var liveRestLinks, liveRestTokens = 25, 40000
 
+// liveRestRetry is how long a failed rest is left alone: each try holds the loop for about a minute.
+var liveRestRetry = 30 * time.Minute
+
 // tideFile is the tidewater link in run/inbox: it sorts after real messages; one at a time.
 const tideFile = "zz-tidewater.md"
 
@@ -112,6 +115,7 @@ func (a *app) live(ctx context.Context, args []string) error {
 	var nap time.Time // idle backoff: no tidewater link before it; gap doubles after each empty link, any other turn resets it
 	var gap time.Duration
 	var links, rests int       // tidewater links since the last rest; the compactions the conversation held then
+	var restAt time.Time       // after a failed rest: no new try before it
 	var tideFP, emptyFP string // [tidewater] watch: the fingerprint before the running link, and before the last link that ended empty
 	for {
 		if _, err := os.Stat(filepath.Join(run, LiveStop)); err == nil {
@@ -210,15 +214,27 @@ func (a *app) live(ctx context.Context, args []string) error {
 			if n != rests { // a turn rested since: the count starts over
 				links, rests = 0, n
 			}
-			if links >= liveRestLinks || read > liveRestTokens { // its history rests before the next link, as the rest tool does
+			if (links >= liveRestLinks || read > liveRestTokens) && !time.Now().Before(restAt) { // its history rests before the next link, as the rest tool does
 				fmt.Fprintf(a.out, "%s tidewater rest after %d links (read %dk)\n", time.Now().Format("15:04:05"), links, read/1000)
-				if _, err := a.harborOar(ctx, dir, m, "", true); err != nil {
-					ebb = time.Now() // not at once again
-					fmt.Fprintf(a.out, "%s tidewater rest failed: %v\n", ebb.Format("15:04:05"), err)
-					continue
+				rctx, yield := context.WithCancel(ctx)
+				go yieldRest(rctx, yield, filepath.Join(run, "inbox"))
+				_, err := a.harborOar(rctx, dir, m, "", true)
+				yielded := rctx.Err() != nil
+				yield()
+				if ctx.Err() != nil { // live itself was stopped, not the rest
+					return ctx.Err()
 				}
-				links = 0
-				_, rests = carried(filepath.Join(run, "conversation.jsonl"))
+				switch {
+				case err != nil && yielded: // a message came: its turn first, the rest when it is idle again
+					fmt.Fprintf(a.out, "%s tidewater rest gave way to a message\n", time.Now().Format("15:04:05"))
+					continue
+				case err != nil: // the link goes on without it
+					restAt = time.Now().Add(liveRestRetry)
+					fmt.Fprintf(a.out, "%s tidewater rest failed, the next try in %v: %v\n", time.Now().Format("15:04:05"), liveRestRetry, err)
+				default:
+					links = 0
+					_, rests = carried(filepath.Join(run, "conversation.jsonl"))
+				}
 			}
 			if !ebb.IsZero() { // after a failed link: this one runs on the full model (tideModel)
 				_ = os.WriteFile(filepath.Join(run, "tidewater.full"), nil, 0o644)
@@ -240,6 +256,24 @@ func (a *app) live(ctx context.Context, args []string) error {
 		}
 		if err := wait(ctx, time.Until(due)); err != nil { // one timer: the minute look, or a wait sooner
 			return err
+		}
+	}
+}
+
+// yieldRest calls yield when a message comes in inbox, until ctx ends: a rest holds the loop for
+// up to a minute, and the person's words lay there meanwhile.
+func yieldRest(ctx context.Context, yield func(), inbox string) {
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if oldest(inbox) != "" {
+				yield()
+				return
+			}
 		}
 	}
 }
