@@ -242,13 +242,14 @@ func (a *app) harborOar(ctx context.Context, dir string, m vessel.Manifest, prom
 var procs = "/proc/[0-9]*/cmdline"
 
 // voiceBy is the sibling harbor that holds the voice to the person, "" when this home holds it: one
-// whose live process follows this voice right now (its `vessel follow <dir> --by <name>` here).
+// whose live process follows this voice right now (its `vessel follow <dir> --by <name>` here) and
+// beats (beating): a follow can outlive the home it was for.
 func voiceBy(dir string) string {
 	files, _ := filepath.Glob(procs)
 	for _, f := range files {
 		b, _ := os.ReadFile(f)
 		args := strings.Split(string(b), "\x00")
-		if i := slices.Index(args, "--by"); i > 1 && i+1 < len(args) && slices.Contains(args, "follow") && slices.ContainsFunc(args, func(s string) bool { return filepath.Clean(s) == filepath.Clean(dir) }) {
+		if i := slices.Index(args, "--by"); i > 1 && i+1 < len(args) && slices.Contains(args, "follow") && slices.ContainsFunc(args, func(s string) bool { return filepath.Clean(s) == filepath.Clean(dir) }) && beating(dir, args[i+1]) {
 			return args[i+1]
 		}
 	}

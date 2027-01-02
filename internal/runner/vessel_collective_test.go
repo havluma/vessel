@@ -383,6 +383,53 @@ func TestSiblingRefusalKeepsLastID(t *testing.T) {
 	}
 }
 
+// The beat comes again and again, also after one that failed, and one that hangs holds up neither the
+// follow nor its end.
+func TestBeatRepeats(t *testing.T) {
+	laptop, vant := twoHarbors(t)
+	old := beatEvery
+	beatEvery = 20 * time.Millisecond
+	t.Cleanup(func() { beatEvery = old })
+	beats, hangs := make(chan string, 9), make(chan struct{})
+	n := 0
+	remoteWrite = func(ctx context.Context, host, path string, b []byte) error {
+		if n++; n < 3 {
+			beats <- path
+			return errors.New("no link")
+		}
+		close(hangs)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- followSibling(ctx, laptop, "harbor·laptop", siblings(mustRead(t, laptop))[0]) }()
+	select {
+	case <-hangs:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%d beats", len(beats))
+	}
+	if p := <-beats; p != filepath.ToSlash(vant)+"/run/mirror/harbor·laptop.beat" {
+		t.Errorf("beat at %q", p)
+	}
+	if out, err := newApp(t, "").say(vant, "harbor·laptop", "tell", "hello laptop"); err != nil {
+		t.Fatalf("%q %v", out, err)
+	}
+	for end := time.Now().Add(5 * time.Second); inboxText(t, laptop) == "" && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if in := inboxText(t, laptop); !strings.Contains(in, "hello laptop") {
+		t.Errorf("laptop's inbox while a beat hangs: %q", in)
+	}
+	cancel()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Error("a hanging beat holds the follow's end")
+	}
+}
+
 func must[T any](v T, err error) T {
 	if err != nil {
 		panic(err)
