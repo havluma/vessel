@@ -80,6 +80,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 // vesselDir is the folder of a vessel whose person is Ada.
 func vesselDir(t *testing.T) string {
 	t.Helper()
+	_, _ = os.ReadDir("../../internal/runner") // so go test's cache knows that a change there is a change here
 	dir := filepath.Join(t.TempDir(), "phonetest")
 	_ = os.MkdirAll(filepath.Join(dir, "run"), 0o755)
 	_ = os.WriteFile(filepath.Join(dir, "vessel.toml"), []byte("[vessel]\nname = \"phonetest\"\npurpose = \"p\"\nperson = \"Ada\"\n"), 0o644)
