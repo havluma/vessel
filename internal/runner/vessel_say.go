@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,7 +75,7 @@ func (a *app) say(dir, to, kind, text string) (out string, err error) {
 	re := a.thread // the thread it descends from, in its head ("" none)
 	for _, s := range siblings(m) {
 		if sameName(s.name, to) {
-			return sayRemote(dir, m, s, k, text, re)
+			return sayRemote(dir, m, m.Name, s, k, text, re)
 		}
 	}
 	if rest, ok := strings.CutPrefix(to, m.Name+"-"); ok && m.Kind == HarborKind && !exists(tdir) { // a voice line writes "·" as "-": a sibling harbor's name
@@ -83,14 +84,19 @@ func (a *app) say(dir, to, kind, text string) (out string, err error) {
 	if m.Kind == HarborKind && strings.Contains(to, "·") && !exists(tdir) { // a sibling harbor follows this voice (it opens the link)
 		return "delivered to " + to + " in your voice (don't send again): it follows it and answers in a turn of its own", msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: k, From: m.Name, To: to, About: re, Text: text})
 	}
-	if hdir := a.env(HarborEnv); m.Kind == DeckhandKind && parent == "harbor" && hdir != "" && !exists(tdir) { // a deckhand's say to a sibling harbor goes in its parent harbor's voice
+	if hdir := a.env(HarborEnv); m.Kind == DeckhandKind && parent == "harbor" && hdir != "" && !exists(tdir) { // a deckhand's say to a sibling harbor goes as its parent harbor's own: over the link to one it lists, else in its voice
 		if hm, err := vessel.Read(hdir); err == nil && hm.Kind == HarborKind {
 			if rest, ok := strings.CutPrefix(to, hm.Name+"-"); ok {
 				to = hm.Name + "·" + rest
 			}
-			if strings.Contains(to, "·") {
+			sibs := siblings(hm)
+			i := slices.IndexFunc(sibs, func(s sibling) bool { return sameName(s.name, to) })
+			if i >= 0 || strings.Contains(to, "·") {
 				if a.env(HopEnv) != "" {
 					return "", fmt.Errorf("refused: this turn heard lines on the sea (hop 1); a say now is hop 2 and is not delivered")
+				}
+				if i >= 0 {
+					return sayRemote(hdir, hm, m.Name, sibs[i], k, text, re)
 				}
 				return "delivered to " + to + " in your voice (don't send again): it follows it and answers in a turn of its own", msg.AppendVoice(hm.VoiceFile(hdir), time.Now(), msg.Message{Kind: k, From: m.Name, To: to, About: re, Text: text})
 			}

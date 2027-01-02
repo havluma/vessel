@@ -80,16 +80,18 @@ var remote = func(ctx context.Context, host string, args []string, in io.Reader,
 	return c.Wait()
 }
 
-// sayRemote puts text in sibling s's inbox (from this harbor) and a line in the own voice.
-func sayRemote(dir string, m vessel.Manifest, s sibling, k msg.Kind, text, re string) (string, error) {
+// sayRemote puts text, said by by (the harbor in dir or a deckhand of it), in sibling s's inbox and
+// a line from by in the harbor's voice. There it comes from the harbor, so the answer comes back to
+// it; a deckhand's has "[by] " before it, as a line relayed from a voice has (relayText).
+func sayRemote(dir string, m vessel.Manifest, by string, s sibling, k msg.Kind, text, re string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	args := []string{"append", s.dir, string(k), "--from", myName(m), "--file", "-"}
-	if err := remote(ctx, s.host, args, strings.NewReader(text), io.Discard); err != nil {
+	if err := remote(ctx, s.host, args, strings.NewReader(relayText(by, m.Name, text)), io.Discard); err != nil {
 		return "", fmt.Errorf("%s (%s) is not reached: %w", s.name, s.host, err)
 	}
 	vessel.Poke(dir)
-	return "delivered to " + s.name + " (a sibling harbor; don't send again): it answers in a turn of its own", msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: k, From: m.Name, To: s.name, About: re, Text: text})
+	return "delivered to " + s.name + " (a sibling harbor; don't send again): it answers in a turn of its own", msg.AppendVoice(m.VoiceFile(dir), time.Now(), msg.Message{Kind: k, From: by, To: s.name, About: re, Text: text})
 }
 
 // mirrorMu is held by the pushMirror that runs, mirrorNext by the one that waits for it.
