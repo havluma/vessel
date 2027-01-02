@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/havluma/oar"
 )
 
 // sharedMemory are the files of a vessel's folder a shared-memory turn commits; never run/,
@@ -30,14 +32,48 @@ func (a *app) memoryLog(what string, err error, out string) {
 	fmt.Fprintf(a.errOut, "%s shared memory: %s failed: %v %s\n", time.Now().Format("15:04:05"), what, err, line)
 }
 
-// memoryBefore pulls the shared memory before a turn; false: dir is no git repo with a remote.
-func (a *app) memoryBefore(dir string) bool {
-	if out, err := memoryGit(dir, "remote"); err != nil || out == "" {
-		return false
-	}
-	if out, err := memoryGit(dir, "pull", "--rebase", "--autostash"); err != nil {
+// memoryShared is whether dir is a git repo with a remote.
+func memoryShared(dir string) bool {
+	out, err := memoryGit(dir, "remote")
+	return err == nil && out != ""
+}
+
+// memoryPull pulls the shared memory of dir; a failed pull is said, and the work goes on.
+func (a *app) memoryPull(dir string) error {
+	out, err := memoryGit(dir, "pull", "--rebase", "--autostash")
+	if err != nil {
 		a.memoryLog("pull", err, out)
 	}
+	return err
+}
+
+// memoryBefore pulls the shared memory; false: dir is no git repo with a remote.
+func (a *app) memoryBefore(dir string) bool {
+	if !memoryShared(dir) {
+		return false
+	}
+	_ = a.memoryPull(dir)
+	return true
+}
+
+// memoryTurn is memoryBefore for a turn that begins: a turn the person's own words started does not
+// wait for the pull (the one after the turn brings the news), any other does, and run/trace.jsonl says how long.
+func (a *app) memoryTurn(dir string) bool {
+	if !memoryShared(dir) {
+		return false
+	}
+	if a.byPerson {
+		return true
+	}
+	t0 := time.Now()
+	err := a.memoryPull(dir)
+	t := oar.Trace{Ev: "pull", Took: max(time.Since(t0), 1)}
+	if err != nil {
+		t.Err = err.Error()
+	}
+	tr, done := traceFile(dir)
+	tr(t)
+	done()
 	return true
 }
 
